@@ -1,124 +1,35 @@
-# AMAF Imamo Tech — Projet Gradle (compilation via GitHub Actions)
+# AMAF Imamo Tech — Android (Kotlin + Jetpack Compose + Firebase)
 
-## ⚠️ État actuel de ce squelette
+Package : `mg.sitraka.fiangonana` · Projet Firebase : `fiangonana-mivantana`
 
-Ce premier paquet est un **squelette qui compile** : toutes les activités
-existent et le projet doit réussir à builder sur GitHub Actions, mais la
-plupart des écrans sont pour l'instant des **stubs** (juste un texte
-"Mbola tsy vita ity pejy ity").
+## Vaovao (version 1.1)
+- Design vaovao 3D (bandeau manga + onja volamena, cartes mamirapiratra), icône vaovao, minSdk 21 (Android 5.0+).
+- Anarana maromaro isaky ny andraikitra (diakona miasa, sampana, loholona...) + fisafidianana avy amin'ny lisitry ny admin na soratana tanana.
+- Fampahatsiahivana: andro iray mialoha (17:00) sy ny andro mihitsy (07:00), mahay manaiky diso fanoratra kely amin'ny anarana.
+- Export PDF: fandaharana (pejy iray isaky ny daty), Diakona miasa (pejy iray), Vavaka (pejy iray isaky ny andro).
 
-Les vraies activités déjà conçues ensemble (PinActivity, MainActivity admin,
-SettingsActivity, ChangepinActivity, RaharahaActivity x2, MpitarikaActivity
-x2, SampanaharivaActivity, DiakonaActivity, MenuActivity) seront envoyées
-**dans les prochains messages**, une par une ou par petits groupes, pour
-éviter de perdre le travail si l'environnement de génération replante — ce
-qui est déjà arrivé plusieurs fois pendant la construction de ce paquet.
+## 1. Alefaso ao amin'ny GitHub
+1. Mamorona repository (private no tsara).
+2. Ampidiro ny votoatin'ity zip ity (miaraka amin'ny lahatahiry `.github`).
+3. Push amin'ny branch `main`. Ao amin'ny **Actions → Build AMAF Imamo Tech** dia hisy fichier **AMAF-Imamo-Tech** (APK + AAB) azo alaina rehefa vita (~5-8 min).
 
-Remplace simplement chaque fichier `.java` stub par la version complète au
-fur et à mesure que je te les donne — le chemin ne change pas.
+> Ny keystore (`keystore/amaf-release.jks`) dia ampiasaina hanasonia ny APK mba ho mitovy foana ny signature isaky ny build (azo atao ny manavao app tsy mamafa). Tehirizo tsara ity fichier ity sy ny `keystore/keystore.properties`. 
+> SHA-1: B0:C1:90:E7:7E:DD:75:5B:4C:EE:27:06:AF:52:AF:2A:D4:00:7D:83
 
-## 1. Comment pousser ce projet sur GitHub
+## 2. Firestore Rules (MIVADIKA — soloy ny teo aloha)
+Ao amin'ny Firebase → Firestore → **Règles**, apetraho ny votoatin'ny `firestore.rules` dia tsindrio **Publier**.
+Izy io no mamerina ny hafatra ho hita ho an'ny admin fotsiny, ary ny mpampiasa dia afaka mandefa hafatra fotsiny.
 
-```bash
-cd AMAFImamoTech
-git init
-git add .
-git commit -m "Squelette initial AMAF Imamo Tech"
-git branch -M main
-git remote add origin https://github.com/TON_COMPTE/TON_DEPOT.git
-git push -u origin main
-```
+## 3. Admin
+- Authentication: `Anonyme` + `E-mail/Mot de passe` aktivo.
+- Mamorona utilisateur admin, dia ao amin'ny Firestore: collection `admins` → document ID = **UID** an'ilay utilisateur → champ `role` = `admin`.
 
-Le workflow `.github/workflows/build.yml` se déclenche automatiquement à
-chaque `push` sur `main`. Va dans l'onglet **Actions** de ton dépôt GitHub
-pour suivre la compilation, puis dans le résultat du run terminé →
-**Artifacts** → télécharge `amaf-imamo-apks` (contient les deux APK debug).
+## 4. Notification Maika
+- Mandeha ho azy rehefa misy internet ny finday: ny app dia manamarina isaky ny ~15 minitra (na dia hidy aza ny app).
+- **Instantanée (tsy voatery):** ao amin'ny `functions/` dia misy Cloud Function. Mila plan **Blaze** (maimaim-poana raha kely) ary `firebase deploy --only functions`.
 
-## 2. Où déposer tes icônes (remplace les placeholders)
-
-Les icônes actuelles sont des **cercles de couleur unie** générés
-automatiquement (vecteurs `.xml`), juste pour que le projet compile. Pour
-mettre tes vraies images, **supprime le fichier `.xml` du même nom** et
-dépose ton image (`.png` ou `.webp`) avec **exactement ce nom de fichier**,
-dans **les deux dossiers** (app-user ET app-admin) :
-
-```
-app-user/src/main/res/drawable/raharaha.png
-app-user/src/main/res/drawable/mpitarika.png
-app-user/src/main/res/drawable/sampana.png
-app-user/src/main/res/drawable/fifandraisana.png
-app-user/src/main/res/drawable/maika.png
-app-user/src/main/res/drawable/sabata.png
-app-user/src/main/res/drawable/vavaka.png
-app-user/src/main/res/drawable/hafatra.png
-app-user/src/main/res/drawable/splash.png
-app-user/src/main/res/drawable/phone.png
-app-user/src/main/res/drawable/mail.png
-app-user/src/main/res/drawable/whatsapp.png
-app-user/src/main/res/drawable/facebook.png
-
-app-admin/src/main/res/drawable/   (les memes noms)
-```
-
-⚠️ Règles Android sur les noms de fichiers drawable : uniquement minuscules,
-chiffres et underscore `_`, pas d'espace ni de majuscule.
-
-## 3. Firebase — déjà configuré
-
-Les deux fichiers `google-services.json` sont déjà en place
-(`app-user/google-services.json` et `app-admin/google-services.json`), issus
-de ton projet Firebase `discusecret`. Rien à faire ici.
-
-**Rappel des règles Realtime Database à publier** (Firebase Console →
-Realtime Database → Rules) :
-
-```json
-{
-  "rules": {
-    "raharaha": { ".read": true, ".write": "auth != null" },
-    "mpitarika": { ".read": true, ".write": "auth != null" },
-    "sampana": { ".read": true, ".write": "auth != null" },
-    "fifandraisana": { ".read": true, ".write": "auth != null" },
-    "maika": { ".read": true, ".write": "auth != null" },
-    "vavaka": { ".read": true, ".write": "auth != null" },
-    "diakona": { ".read": true, ".write": "auth != null" },
-    "sampanahariva": { ".read": true, ".write": "auth != null" },
-    "hafatra": { ".read": "auth != null", ".write": true }
-  }
-}
-```
-
-(`hafatra` : écriture libre pour que les utilisateurs sans compte puissent
-envoyer un message, lecture réservée à l'admin connecté.)
-
-## 4. Structure du projet
-
-```
-AMAFImamoTech/
-├── settings.gradle
-├── build.gradle
-├── gradle.properties
-├── .github/workflows/build.yml
-├── app-user/                    (com.amaf.imamo)
-│   ├── build.gradle
-│   ├── google-services.json
-│   └── src/main/
-│       ├── AndroidManifest.xml
-│       ├── java/com/amaf/imamo/*.java
-│       └── res/
-│           ├── values/ (themes.xml, strings.xml)
-│           └── drawable/ (icones)
-└── app-admin/                   (com.amaf.imamo.admin)
-    ├── build.gradle
-    ├── google-services.json
-    └── src/main/  (meme structure)
-```
-
-## 5. Prochaines étapes
-
-1. Pousse ce squelette sur GitHub et vérifie que les 2 APK se compilent
-   (onglet Actions)
-2. Je t'envoie les vraies activités une par une (en remplacement des stubs)
-3. Je code **HafatraActivity** (admin + utilisateurs) et le système de
-   notification "3 jours avant" basé sur le nom complet enregistré
-4. Dépose tes vraies icônes quand tu les as
+## 5. Zavatra tsara fantarina
+- Alarme Sabata: miankina amin'ny daty/ora/toerana (coarse) ao amin'ny finday, tsy mila internet. Andramo amin'ny bokotra "Andramo ny alarme" ao amin'ny pejy **Sabata**.
+- Anarana: ao amin'ny drawer → "Ny anarako" (ampiasaina amin'ny fampahatsiahivana andro iray mialoha).
+- Lisitry ny mpivavaka: drawer admin → "Lisitry ny mpivavaka (.txt)".
+- Rotation fixe: drawer admin → "Rotation fixe Sabata".

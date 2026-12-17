@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "162600382590",
+    "project_id": "fiangonana-mivantana",
+    "storage_bucket": "fiangonana-mivantana.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:162600382590:android:7d75718886f47a533ae82f",
+        "android_client_info": {
+          "package_name": "mg.sitraka.fiangonana"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPzegx5JXUyFXkMlEGhOGoz9tw68O_gOs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
