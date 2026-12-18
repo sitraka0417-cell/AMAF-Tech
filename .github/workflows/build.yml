@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,11 +25,23 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Build APK (release signé)
-        run: gradle :app:assembleRelease --stacktrace
+      - name: Build APK (release signé) avec nouvelles tentatives
+        run: |
+          for i in 1 2 3; do
+            gradle :app:assembleRelease --stacktrace && exit 0
+            echo "Tentative $i échouée, nouvelle tentative dans 45 s..."
+            sleep 45
+          done
+          exit 1
 
-      - name: Build AAB (Play Store)
-        run: gradle :app:bundleRelease --stacktrace
+      - name: Build AAB (Play Store) avec nouvelles tentatives
+        run: |
+          for i in 1 2 3; do
+            gradle :app:bundleRelease --stacktrace && exit 0
+            echo "Tentative $i échouée, nouvelle tentative dans 45 s..."
+            sleep 45
+          done
+          exit 1
 
       - name: Renommer l'APK
         run: |
