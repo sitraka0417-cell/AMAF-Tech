@@ -64,7 +64,7 @@ object Schedule {
                 FieldDef("reader", "Vakiteny", phrase = "Manao vakiteny"),
                 FieldDef("offering", "Fanentanana Fanatitra", phrase = "Manentana ny Fanatitra"),
                 FieldDef("kneel", "Vavaka mandohalika", phrase = "Mitarika ny vavaka mandohalika"),
-                FieldDef("sermon", "Toriteny", phrase = "Mitory"),
+                FieldDef("sermon", "Toriteny", phrase = "Mitoriteny"),
                 FieldDef("deacon", "Diakona miasa", auto = "deacon", phrase = "Diakona miasa", multi = true)
             )),
             SectionDef("eve", "Sabata hariva", "Sabata hariva", listOf(
