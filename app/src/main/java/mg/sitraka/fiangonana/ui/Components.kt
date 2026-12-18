@@ -52,6 +52,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -59,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -151,21 +153,22 @@ fun MenuCard(
             }
             drawPath(gold, Brush.horizontalGradient(listOf(Pal.Gold, Pal.GoldLight, Pal.Gold)), style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
         }
-        Row(
-            Modifier.fillMaxSize().padding(start = 14.dp, end = 10.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(40.dp))
+        Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.size(26.dp).background(Color.White.copy(alpha = 0.28f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Filled.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(19.dp)) }
+            }
+            Spacer(Modifier.weight(1f))
             Text(
-                title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f).padding(horizontal = 10.dp), lineHeight = 20.sp
+                title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                lineHeight = 19.sp, maxLines = 2
             )
-            Box(
-                Modifier.size(28.dp).background(Color.White.copy(alpha = 0.28f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) { Icon(Icons.Filled.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
         }
-        CountBadge(badge, Modifier.align(Alignment.TopEnd).padding(8.dp))
+        CountBadge(badge, Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 40.dp))
     }
 }
 
@@ -232,7 +235,9 @@ fun ItemCard(
                     .background(Brush.verticalGradient(listOf(Pal.GoldLight, Pal.Gold, Pal.GoldLight)))
             )
         }
-        Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), content = content)
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), content = content)
+        }
     }
 }
 
@@ -421,16 +426,59 @@ class MultiState(initial: List<String> = emptyList()) {
 @Composable
 fun rememberMulti(initial: List<String> = emptyList()): MultiState = remember { MultiState(initial) }
 
-/** Anarana maromaro: misafidy avy amin'ny lisitra (lisitra / karohy) na manoratra tanana */
+/** Fanovana anarana iray: soratana na misafidy avy amin'ny lisitra */
+@Composable
+fun NameEditDialog(
+    title: String, current: String, suggestions: List<String>,
+    onSave: (String) -> Unit, onDismiss: () -> Unit
+) {
+    var text by remember { mutableStateOf(current) }
+    val q = text.trim()
+    val matches = (if (q.isEmpty()) suggestions else suggestions.filter { it.contains(q, ignoreCase = true) }).take(40)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it }, singleLine = true,
+                    label = { Text("Anarana") }, modifier = Modifier.fillMaxWidth()
+                )
+                if (matches.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    LazyColumn(Modifier.heightIn(max = 240.dp)) {
+                        items(matches) { n ->
+                            Text(
+                                n,
+                                Modifier.fillMaxWidth().clickable { text = n }.padding(vertical = 11.dp, horizontal = 4.dp),
+                                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary
+                            )
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(text.trim()); onDismiss() }) { Text("Tehirizina") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Aoka") } }
+    )
+}
+
+/**
+ * Anarana: [single]=true => olona iray ihany (miafina ny fampidirana rehefa misy anarana, misy crayon hanovana);
+ * false => maromaro. Azo atao ny misafidy avy amin'ny lisitra na manoratra tanana.
+ */
 @Composable
 fun MultiField(
     label: String,
     state: MultiState,
     suggestions: List<String>,
     modifier: Modifier = Modifier,
-    placeholder: String = "Soraty eto ny anarana"
+    placeholder: String = "Soraty eto ny anarana",
+    single: Boolean = false
 ) {
     var picker by remember { mutableStateOf(false) }
+    var editIndex by remember { mutableStateOf(-1) }
     Column(modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         state.items.forEachIndexed { i, v ->
@@ -443,39 +491,54 @@ fun MultiField(
                     .padding(start = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(v, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = { state.items.removeAt(i) }) { Icon(Icons.Filled.Close, "Esory", Modifier.size(20.dp)) }
-            }
-        }
-        OutlinedTextField(
-            value = state.draft, onValueChange = { state.draft = it },
-            singleLine = true, placeholder = { Text(placeholder) },
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            shape = RoundedCornerShape(14.dp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { state.commit() }),
-            trailingIcon = {
-                Row {
-                    if (suggestions.isNotEmpty()) {
-                        IconButton(onClick = { picker = true }) { Icon(Icons.Filled.Search, "Misafidy avy amin'ny lisitra") }
-                    }
-                    IconButton(onClick = { state.commit() }, enabled = state.draft.isNotBlank()) { Icon(Icons.Filled.Add, "Ampiana") }
+                Text(v, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                IconButton(onClick = { editIndex = i }) {
+                    Icon(Icons.Filled.Edit, "Hanova", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                }
+                IconButton(onClick = { state.items.removeAt(i) }) {
+                    Icon(Icons.Filled.Close, "Esory", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                 }
             }
-        )
-        val q = state.draft.trim()
-        if (q.isNotEmpty()) {
-            suggestions.filter { it.contains(q, ignoreCase = true) && it !in state.items }.take(5).forEach { s ->
-                Text(
-                    s,
-                    Modifier.fillMaxWidth().clickable { state.draft = s; state.commit() }.padding(horizontal = 14.dp, vertical = 10.dp),
-                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold
-                )
+        }
+        if (!(single && state.items.isNotEmpty())) {
+            OutlinedTextField(
+                value = state.draft, onValueChange = { state.draft = it },
+                singleLine = true, placeholder = { Text(placeholder) },
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { state.commit() }),
+                trailingIcon = {
+                    Row {
+                        if (suggestions.isNotEmpty()) {
+                            IconButton(onClick = { picker = true }) { Icon(Icons.Filled.Search, "Misafidy avy amin'ny lisitra") }
+                        }
+                        IconButton(onClick = { state.commit() }, enabled = state.draft.isNotBlank()) { Icon(Icons.Filled.Add, "Ampiana") }
+                    }
+                }
+            )
+            val q = state.draft.trim()
+            if (q.isNotEmpty()) {
+                suggestions.filter { it.contains(q, ignoreCase = true) && it !in state.items }.take(5).forEach { s ->
+                    Text(
+                        s,
+                        Modifier.fillMaxWidth().clickable { state.draft = s; state.commit() }.padding(horizontal = 14.dp, vertical = 10.dp),
+                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }
     if (picker) {
         PickerDialog(label, suggestions, { state.draft = it; state.commit(); picker = false }) { picker = false }
+    }
+    if (editIndex in state.items.indices) {
+        NameEditDialog(label, state.items[editIndex], suggestions, { v ->
+            val i = editIndex
+            if (i in state.items.indices) {
+                if (v.isBlank()) state.items.removeAt(i) else state.items[i] = v
+            }
+        }) { editIndex = -1 }
     }
 }
 

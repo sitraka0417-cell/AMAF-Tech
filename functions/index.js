@@ -11,7 +11,7 @@ exports.sendUrgent = onDocumentCreated("urgent/{id}", async (event) => {
     topic: "maika",
     data: {
       id: event.params.id,
-      title: "Filazana maika",
+      title: String(d.reason || "Filazana maika"),
       body: String(d.content || ""),
       createdAt: String(d.createdAt || Date.now()),
     },

@@ -199,40 +199,5 @@ fun RotationDialog(vm: AppViewModel, rot: Doc?, members: List<String>, deptNames
 /** Ny anaran'ny mpampiasa: soratana na misafidy avy amin'ny lisitry ny admin */
 @Composable
 fun NameDialog(current: String, members: List<String>, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(current) }
-    val q = text.trim()
-    val matches = (if (q.isEmpty()) members else members.filter { it.contains(q, ignoreCase = true) }).take(40)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Ny anarako") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = text, onValueChange = { text = it }, singleLine = true,
-                    label = { Text("Anarana feno") }, modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    if (members.isEmpty()) "Soraty ny anaranao araka ny voasoratra ao amin'ny fandaharana."
-                    else "Safidio ao amin'ny lisitra (tsindrio ny anaranao), na soraty fotsiny raha tsy ao.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.outline
-                )
-                if (matches.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    LazyColumn(Modifier.heightIn(max = 240.dp)) {
-                        items(matches) { n ->
-                            Text(
-                                n,
-                                Modifier.fillMaxWidth().clickable { text = n }.padding(vertical = 11.dp, horizontal = 4.dp),
-                                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary
-                            )
-                            HorizontalDivider()
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { Button(onClick = { onSave(text.trim()); onDismiss() }) { Text("Tehirizina") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Aoka") } }
-    )
+    NameEditDialog("Ny anarako", current, members, onSave, onDismiss)
 }

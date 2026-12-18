@@ -71,42 +71,42 @@ object PdfExport {
         var y = 0f
     }
 
-    private fun startPage(c: Ctx, title: String, subtitle: String) {
+    private fun startPage(c: Ctx, title: String, subtitle: String, hh: Float = HEADER) {
         c.no += 1
         val page = c.doc.startPage(PdfDocument.PageInfo.Builder(W, H, c.no).create())
         c.page = page
         val cv = page.canvas
         c.canvas = cv
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // fond ciel
         p.shader = LinearGradient(0f, 0f, 0f, H.toFloat(), 0xFFDCEAFF.toInt(), 0xFFF6F9FF.toInt(), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, W.toFloat(), H.toFloat(), p)
-        // bandeau
         val body = Path().apply {
-            moveTo(0f, 0f); lineTo(W.toFloat(), 0f); lineTo(W.toFloat(), HEADER - 36f)
-            cubicTo(W * 0.72f, HEADER, W * 0.34f, HEADER - 66f, 0f, HEADER - 22f); close()
+            moveTo(0f, 0f); lineTo(W.toFloat(), 0f); lineTo(W.toFloat(), hh - 36f)
+            cubicTo(W * 0.72f, hh, W * 0.34f, hh - 66f, 0f, hh - 22f); close()
         }
-        p.shader = LinearGradient(0f, 0f, W.toFloat(), HEADER, intArrayOf(navy, royal, 0xFF0E2F8C.toInt()), null, Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(0f, 0f, W.toFloat(), hh, intArrayOf(navy, royal, 0xFF0E2F8C.toInt()), null, Shader.TileMode.CLAMP)
         cv.drawPath(body, p)
         p.shader = null
         p.color = 0x22FFFFFF
         cv.drawCircle(W * 0.95f, -20f, 120f, p)
         val goldLine = Path().apply {
-            moveTo(0f, HEADER - 14f)
-            cubicTo(W * 0.34f, HEADER - 58f, W * 0.72f, HEADER + 8f, W.toFloat(), HEADER - 28f)
+            moveTo(0f, hh - 14f)
+            cubicTo(W * 0.34f, hh - 58f, W * 0.72f, hh + 8f, W.toFloat(), hh - 28f)
         }
         val gp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = 3.5f; strokeCap = Paint.Cap.ROUND
             shader = LinearGradient(0f, 0f, W.toFloat(), 0f, intArrayOf(gold, goldLight, gold), null, Shader.TileMode.CLAMP)
         }
         cv.drawPath(goldLine, gp)
-        // logo + titres
-        c.logo?.let { cv.drawBitmap(it, M, 34f, null) }
+        val compact = hh < 130f
+        c.logo?.let { cv.drawBitmap(it, M, if (compact) 20f else 34f, null) }
         val tx = if (c.logo != null) M + 74f else M
-        cv.drawText(fit(title, paint(0xFFFFFFFF.toInt(), 26f, true), W - tx - M), tx, 66f, paint(0xFFFFFFFF.toInt(), 26f, true))
-        cv.drawText(fit(subtitle, paint(goldLight, 13f), W - tx - M), tx, 90f, paint(goldLight, 13f))
-        cv.drawText("AMAF Imamo Tech", tx, 110f, paint(0xFFDCE7FF.toInt(), 11f, italic = true))
-        c.y = HEADER + 12f
+        val tp = paint(0xFFFFFFFF.toInt(), if (compact) 22f else 26f, true)
+        cv.drawText(fit(title, tp, W - tx - M), tx, if (compact) 50f else 66f, tp)
+        val sp = paint(goldLight, 13f)
+        cv.drawText(fit(subtitle, sp, W - tx - M), tx, if (compact) 72f else 90f, sp)
+        if (!compact) cv.drawText("AMAF Imamo Tech", tx, 110f, paint(0xFFDCE7FF.toInt(), 11f, italic = true))
+        c.y = hh + 10f
     }
 
     private fun fit(text: String, p: Paint, maxW: Float): String {
@@ -199,6 +199,196 @@ object PdfExport {
             // mbola misy sisa: pejy vaovao
             endPage(c); startPage(c, title, subtitle)
         }
+    }
+
+    // ------------------------------------------------------------ TABLEAUX (pejy iray)
+    class PdfCellLine(val text: String, val kind: Int = 0, val label: String? = null)
+    class PdfCell(val title: String, val color: Int, val lines: List<PdfCellLine>, val cols: Int = 1)
+
+    private val scales = listOf(1.0f, 0.93f, 0.86f, 0.8f, 0.74f, 0.69f, 0.64f, 0.6f, 0.56f, 0.52f, 0.48f)
+    private const val PAD = 9f
+
+    private fun lighten(color: Int, f: Float): Int {
+        val r = (color shr 16 and 0xFF); val g = (color shr 8 and 0xFF); val b = (color and 0xFF)
+        fun mix(v: Int) = (v + (255 - v) * f).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (mix(r) shl 16) or (mix(g) shl 8) or mix(b)
+    }
+
+    private fun lineHeightT(l: PdfCellLine, textW: Float, s: Float): Float {
+        val tp = paint(0xFF14203F.toInt(), 10.5f * s, true)
+        val lp = paint(0xFF55607A.toInt(), 10f * s)
+        return if (l.label != null) {
+            val n = wrap(l.text.ifBlank { "—" }, tp, textW * 0.56f).size
+            val m = wrap(l.label, lp, textW * 0.40f).size
+            maxOf(n, m) * 12.6f * s + 3f * s
+        } else {
+            val tpn = paint(0xFF14203F.toInt(), 10.5f * s)
+            wrap(l.text, tpn, textW - 12f * s).size * 12.6f * s + 2.2f * s
+        }
+    }
+
+    private fun colHeights(cell: PdfCell, w: Float, s: Float): List<Float> {
+        val cols = cell.cols.coerceAtLeast(1)
+        val textW = (w - 2 * PAD * s) / cols - (if (cols > 1) 6f * s else 0f)
+        val per = (cell.lines.size + cols - 1) / cols
+        return (0 until cols).map { c ->
+            cell.lines.drop(c * per).take(per).sumOf { lineHeightT(it, textW, s).toDouble() }.toFloat()
+        }
+    }
+
+    private fun cellHeight(cell: PdfCell, w: Float, s: Float): Float =
+        26f * s + 8f * s + (colHeights(cell, w, s).maxOrNull() ?: 0f) + 6f * s
+
+    private fun drawCell(cv: Canvas, cell: PdfCell, x: Float, y: Float, w: Float, h: Float, s: Float) {
+        val rect = RectF(x, y, x + w, y + h)
+        cv.drawRoundRect(rect, 10f * s, 10f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        cv.drawRoundRect(rect, 10f * s, 10f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1.2f; color = lighten(cell.color, 0.55f)
+        })
+        // bandeau coloré
+        val head = RectF(x, y, x + w, y + 26f * s)
+        val hp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(x, y, x + w, y, cell.color, lighten(cell.color, 0.25f), Shader.TileMode.CLAMP)
+        }
+        val path = Path().apply {
+            addRoundRect(head, floatArrayOf(10f * s, 10f * s, 10f * s, 10f * s, 0f, 0f, 0f, 0f), Path.Direction.CW)
+        }
+        cv.drawPath(path, hp)
+        val tp = paint(0xFFFFFFFF.toInt(), 12.5f * s, true)
+        cv.drawText(fit(cell.title, tp, w - 2 * PAD * s), x + PAD * s + 2f, y + 17.5f * s, tp)
+        val cols = cell.cols.coerceAtLeast(1)
+        val colW = (w - 2 * PAD * s) / cols
+        val textW = colW - (if (cols > 1) 6f * s else 0f)
+        val per = (cell.lines.size + cols - 1) / cols
+        val tpv = paint(0xFF14203F.toInt(), 10.5f * s, true)
+        val tpn = paint(0xFF14203F.toInt(), 10.5f * s)
+        val lp = paint(0xFF55607A.toInt(), 10f * s)
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cell.color }
+        for (c in 0 until cols) {
+            var yy = y + 26f * s + 8f * s
+            val x0 = x + PAD * s + c * colW
+            for (l in cell.lines.drop(c * per).take(per)) {
+                if (l.label != null) {
+                    val lab = wrap(l.label, lp, textW * 0.40f)
+                    val vals = wrap(l.text.ifBlank { "—" }, tpv, textW * 0.56f)
+                    lab.forEachIndexed { n, t -> cv.drawText(t, x0, yy + 9.5f * s + n * 12.6f * s, lp) }
+                    vals.forEachIndexed { n, t -> cv.drawText(t, x0 + textW * 0.42f, yy + 9.5f * s + n * 12.6f * s, tpv) }
+                    yy += maxOf(lab.size, vals.size) * 12.6f * s + 3f * s
+                } else {
+                    val ws = wrap(l.text, tpn, textW - 12f * s)
+                    val by = yy + 6.3f * s
+                    if (l.kind == 1) {
+                        val tri = Path().apply {
+                            moveTo(x0, by - 3.2f * s); lineTo(x0 + 5.4f * s, by); lineTo(x0, by + 3.2f * s); close()
+                        }
+                        cv.drawPath(tri, dot)
+                    } else {
+                        cv.drawCircle(x0 + 2.4f * s, by, 2.1f * s, dot)
+                    }
+                    ws.forEachIndexed { n, t -> cv.drawText(t, x0 + 11f * s, yy + 9.5f * s + n * 12.6f * s, tpn) }
+                    yy += ws.size * 12.6f * s + 2.2f * s
+                }
+            }
+        }
+    }
+
+    private const val GAP = 9f
+
+    private fun newDoc(ctx: Context): Ctx {
+        val logo = try {
+            BitmapFactory.decodeResource(ctx.resources, R.drawable.app_logo)?.let { Bitmap.createScaledBitmap(it, 52, 52, true) }
+        } catch (e: Exception) {
+            null
+        }
+        return Ctx(PdfDocument(), logo)
+    }
+
+    private fun saveDoc(ctx: Context, c: Ctx, fileName: String): File {
+        val dir = File(ctx.cacheDir, "pdf").also { it.mkdirs() }
+        val f = File(dir, fileName)
+        f.outputStream().use { c.doc.writeTo(it) }
+        c.doc.close()
+        return f
+    }
+
+    private fun areaH(hh: Float) = H - FOOTER - 6f - (hh + 10f)
+
+    // ---- grille (rangées de 1 ou 2 cellules): tableau tahaka ny taratasy
+    private fun gridTotal(rows: List<List<PdfCell>>, s: Float): Float {
+        val w = W - 2 * M
+        var t = 0f
+        rows.forEach { r ->
+            val cw = if (r.size == 1) w else (w - GAP) / 2
+            t += (r.maxOfOrNull { cellHeight(it, cw, s) } ?: 0f) + GAP
+        }
+        return t
+    }
+
+    private fun paginateRows(rows: List<List<PdfCell>>, area: Float): List<List<List<PdfCell>>> {
+        val fits = scales.any { gridTotal(rows, it) <= area }
+        return if (fits || rows.size <= 1) listOf(rows)
+        else paginateRows(rows.take(rows.size / 2), area) + paginateRows(rows.drop(rows.size / 2), area)
+    }
+
+    fun writeGrid(ctx: Context, fileName: String, title: String, subtitle: String, rows: List<List<PdfCell>>): File {
+        val c = newDoc(ctx)
+        val hh = 112f
+        for (chunk in paginateRows(rows, areaH(hh))) {
+            startPage(c, title, subtitle, hh)
+            val s = scales.firstOrNull { gridTotal(chunk, it) <= areaH(hh) } ?: scales.last()
+            val w = W - 2 * M
+            val cv = c.canvas!!
+            var y = c.y
+            for (r in chunk) {
+                val cw = if (r.size == 1) w else (w - GAP) / 2
+                val rh = r.maxOfOrNull { cellHeight(it, cw, s) } ?: 0f
+                r.forEachIndexed { i, cell -> drawCell(cv, cell, M + i * (cw + GAP), y, cw, rh, s) }
+                y += rh + GAP
+            }
+            endPage(c)
+        }
+        return saveDoc(ctx, c, fileName)
+    }
+
+    // ---- masonry (2 colonnes): fandaharana mpitarika amin'ny volana
+    private fun masonryHeights(cells: List<PdfCell>, s: Float): Pair<List<Int>, Float> {
+        val w = (W - 2 * M - GAP) / 2
+        val h = floatArrayOf(0f, 0f)
+        val col = mutableListOf<Int>()
+        cells.forEach {
+            val k = if (h[0] <= h[1]) 0 else 1
+            col += k
+            h[k] += cellHeight(it, w, s) + GAP
+        }
+        return col to maxOf(h[0], h[1])
+    }
+
+    private fun paginateCells(cells: List<PdfCell>, area: Float): List<List<PdfCell>> {
+        val fits = scales.any { masonryHeights(cells, it).second <= area }
+        return if (fits || cells.size <= 1) listOf(cells)
+        else paginateCells(cells.take(cells.size / 2), area) + paginateCells(cells.drop(cells.size / 2), area)
+    }
+
+    fun writeMasonry(ctx: Context, fileName: String, title: String, subtitle: String, cells: List<PdfCell>): File {
+        val c = newDoc(ctx)
+        val hh = 112f
+        for (chunk in paginateCells(cells, areaH(hh))) {
+            startPage(c, title, subtitle, hh)
+            val s = scales.firstOrNull { masonryHeights(chunk, it).second <= areaH(hh) } ?: scales.last()
+            val w = (W - 2 * M - GAP) / 2
+            val cv = c.canvas!!
+            val (cols, _) = masonryHeights(chunk, s)
+            val y0 = c.y
+            val ys = floatArrayOf(y0, y0)
+            chunk.forEachIndexed { i, cell ->
+                val k = cols[i]
+                val ch = cellHeight(cell, w, s)
+                drawCell(cv, cell, M + k * (w + GAP), ys[k], w, ch, s)
+                ys[k] += ch + GAP
+            }
+            endPage(c)
+        }
+        return saveDoc(ctx, c, fileName)
     }
 
     /** Mamorona ny PDF ao amin'ny cache ary mamerina ny fichier */

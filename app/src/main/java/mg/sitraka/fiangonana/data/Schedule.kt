@@ -13,7 +13,8 @@ data class FieldDef(
     val kind: Kind = Kind.NAME,
     val auto: String? = null,
     val phrase: String? = null,   // "Mitarika ny Dimy minitra" : ampiarahina amin'ny "ianao rahampitso / anio"
-    val theme: Boolean = false
+    val theme: Boolean = false,
+    val multi: Boolean = false     // NAME: azo misy olona maromaro (diakona miasa); DEPTS: foana maromaro
 )
 
 data class SectionDef(
@@ -64,7 +65,7 @@ object Schedule {
                 FieldDef("offering", "Fanentanana Fanatitra", phrase = "Manentana ny Fanatitra"),
                 FieldDef("kneel", "Vavaka mandohalika", phrase = "Mitarika ny vavaka mandohalika"),
                 FieldDef("sermon", "Toriteny", phrase = "Mitory"),
-                FieldDef("deacon", "Diakona miasa", auto = "deacon", phrase = "Diakona miasa")
+                FieldDef("deacon", "Diakona miasa", auto = "deacon", phrase = "Diakona miasa", multi = true)
             )),
             SectionDef("eve", "Sabata hariva", "Sabata hariva", listOf(
                 FieldDef("leader", "Mpitarika"),

@@ -46,14 +46,27 @@ fun ScheduleScreen(vm: AppViewModel, admin: Boolean) {
     }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    fun exportPdf(pages: List<mg.sitraka.fiangonana.util.PdfPageSpec>, name: String) {
-        if (pages.isEmpty()) {
+    fun exportLeaders() {
+        val cells = Exports.leaderCells(month, entries, rot)
+        if (cells.isEmpty()) {
             Exports.toast(ctx, "Tsy misy fandaharana amin'ity volana ity.")
             return
         }
         scope.launch {
             try {
-                Exports.exportAndShare(ctx, name, pages)
+                Exports.exportMasonry(
+                    ctx, "Mpitarika-$month.pdf",
+                    "Mpitarika · ${MG.monthsTitle[month.monthValue - 1]} ${month.year}", "Fitarihana fotoana", cells
+                )
+            } catch (e: Exception) {
+                Exports.toast(ctx, "Tsy vita ny PDF.")
+            }
+        }
+    }
+    fun exportDeacons() {
+        scope.launch {
+            try {
+                Exports.exportAndShare(ctx, "Diakona-miasa-$month.pdf", listOf(Exports.deaconPage(month, byId, rot)))
             } catch (e: Exception) {
                 Exports.toast(ctx, "Tsy vita ny PDF.")
             }
@@ -70,11 +83,11 @@ fun ScheduleScreen(vm: AppViewModel, admin: Boolean) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
-                    onClick = { exportPdf(Exports.schedulePages(month, entries, rot), "Fitarihana-${month}.pdf") },
+                    onClick = { exportLeaders() },
                     modifier = Modifier.weight(1f)
-                ) { Icon(Icons.Filled.PictureAsPdf, null); HSpace(6); Text("PDF fandaharana") }
+                ) { Icon(Icons.Filled.PictureAsPdf, null); HSpace(6); Text("PDF Mpitarika") }
                 OutlinedButton(
-                    onClick = { exportPdf(listOf(Exports.deaconPage(month, byId, rot)), "Diakona-miasa-${month}.pdf") },
+                    onClick = { exportDeacons() },
                     modifier = Modifier.weight(1f)
                 ) { Icon(Icons.Filled.PictureAsPdf, null); HSpace(6); Text("PDF Diakona") }
             }
@@ -120,7 +133,7 @@ fun ScheduleScreen(vm: AppViewModel, admin: Boolean) {
 
     editDate?.let { d ->
         ScheduleEditor(
-            date = d, doc = byId[d.toString()], rot = rot, members = members, deptNames = depts.map { it.name },
+            date = d, doc = byId[d.toString()], rot = rot, members = members, deptNames = depts.map { it.name }, allDocs = docs,
             onClose = { editDate = null },
             onSave = { data ->
                 if (data == null) {
@@ -297,7 +310,7 @@ private class OtherState(program: String, persons: List<String>) {
 
 @Composable
 private fun ScheduleEditor(
-    date: LocalDate, doc: Doc?, rot: Doc?, members: List<String>, deptNames: List<String>,
+    date: LocalDate, doc: Doc?, rot: Doc?, members: List<String>, deptNames: List<String>, allDocs: List<Doc>,
     onClose: () -> Unit, onSave: (Map<String, Any?>?) -> Unit
 ) {
     val sections = remember(date) { Schedule.sections(date.dayOfWeek) }
@@ -369,8 +382,10 @@ private fun ScheduleEditor(
         }
         if (special && isSaturday) {
             MultiField("Sabata manokana ho an'ny", specialFor, deptNames, placeholder = "Soraty eto")
-            MultiField("Mpandrindra ny fotoana", coordinator, members)
+            MultiField("Mpandrindra ny fotoana", coordinator, members, single = true)
         } else {
+            val dupes = weekDuplicates(date, sections, multis, allDocs, rot)
+            if (dupes.isNotEmpty()) DuplicateWarning(dupes)
             var lastGroup: String? = null
             sections.forEach { s ->
                 if (s.group != null && s.group != lastGroup) {
@@ -379,7 +394,7 @@ private fun ScheduleEditor(
                     HorizontalDivider()
                 }
                 SectionTitle(s.title)
-                s.fields.forEach { f -> EditorField(Schedule.key(s, f), f.label, f.kind, singles, multis, members, deptNames) {
+                s.fields.forEach { f -> EditorField(Schedule.key(s, f), f.label, f.kind, f.multi, singles, multis, members, deptNames) {
                     if (f.theme) Text("Lohahevitra amin'ity Sabata ity: ${Schedule.auto(rot, "theme", date)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.outline)
                     if (f.auto != null) Text("Mandeha ho azy araka ny rotation (azo ovaina).", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
                 } }
@@ -389,7 +404,7 @@ private fun ScheduleEditor(
                         ItemCard {
                             AppTextField("Fandaharana", o.program, { o.program = it })
                             VSpace(8)
-                            MultiField("Anarana", o.persons, members)
+                            MultiField("Anarana", o.persons, members, single = true)
                             TextButton(onClick = { others.removeAt(i) }) { Text("Esory", color = MaterialTheme.colorScheme.error) }
                         }
                     }
@@ -397,7 +412,7 @@ private fun ScheduleEditor(
                         Icon(Icons.Filled.Add, null); HSpace(6); Text("Hanampy fandaharana hafa")
                     }
                 }
-                s.lastFields.forEach { f -> EditorField(Schedule.key(s, f), f.label, f.kind, singles, multis, members, deptNames) {} }
+                s.lastFields.forEach { f -> EditorField(Schedule.key(s, f), f.label, f.kind, f.multi, singles, multis, members, deptNames) {} }
             }
         }
     }
@@ -405,15 +420,74 @@ private fun ScheduleEditor(
 
 @Composable
 private fun EditorField(
-    key: String, label: String, kind: Kind,
+    key: String, label: String, kind: Kind, multi: Boolean,
     singles: MutableMap<String, String>, multis: Map<String, MultiState>,
     members: List<String>, deptNames: List<String>,
     footer: @Composable () -> Unit
 ) {
     when (kind) {
         Kind.TEXT -> AppTextField(label, singles[key].orEmpty(), { singles[key] = it })
-        Kind.NAME -> multis[key]?.let { MultiField(label, it, members) }
+        Kind.NAME -> multis[key]?.let { MultiField(label, it, members, single = !multi) }
         Kind.DEPTS -> multis[key]?.let { MultiField(label, it, deptNames, placeholder = "Soraty eto ny sampana") }
     }
     footer()
+}
+
+private fun roleLabel(s: mg.sitraka.fiangonana.data.SectionDef, f: mg.sitraka.fiangonana.data.FieldDef) =
+    if (f.key == "leader") "Mpitarika ${s.title}" else "${f.label} (${s.title})"
+
+/** Anarana miverina in-2 na maromaro tanatin'ny herinandro iray (miaraka amin'ny andraikitra sy andro) */
+private fun weekDuplicates(
+    date: LocalDate,
+    sections: List<mg.sitraka.fiangonana.data.SectionDef>,
+    multis: Map<String, MultiState>,
+    allDocs: List<Doc>,
+    rot: Doc?
+): List<Pair<String, List<String>>> {
+    val weekStart = date.minusDays((date.dayOfWeek.value - 1).toLong())
+    val weekEnd = weekStart.plusDays(6)
+    class Hit(val name: String, val role: String, val date: LocalDate)
+    val hits = mutableListOf<Hit>()
+    for (d in allDocs) {
+        val dd = MG.parse(d.id) ?: continue
+        if (dd == date || dd.isBefore(weekStart) || dd.isAfter(weekEnd)) continue
+        for (s in Schedule.sections(dd.dayOfWeek)) {
+            for (f in s.fields + s.lastFields) {
+                if (f.kind != Kind.NAME) continue
+                Schedule.values(d, s, f, dd, rot).forEach { hits += Hit(it, roleLabel(s, f), dd) }
+            }
+        }
+    }
+    for (s in sections) {
+        for (f in s.fields + s.lastFields) {
+            if (f.kind != Kind.NAME) continue
+            multis[Schedule.key(s, f)]?.all().orEmpty().forEach { hits += Hit(it, roleLabel(s, f), date) }
+        }
+    }
+    val groups = mutableListOf<MutableList<Hit>>()
+    for (h in hits) {
+        val g = groups.firstOrNull { mg.sitraka.fiangonana.util.NameMatch.same(it[0].name, h.name) }
+        if (g != null) g += h else groups += mutableListOf(h)
+    }
+    return groups
+        .filter { it.size >= 2 && it.any { h -> h.date == date } }
+        .map { g -> g[0].name to g.map { "${it.role} · ${MG.dayName(it.date)} ${it.date.dayOfMonth}" } }
+}
+
+@Composable
+private fun DuplicateWarning(items: List<Pair<String, List<String>>>) {
+    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Warning, null, tint = MaterialTheme.colorScheme.error)
+                HSpace(8)
+                Text("Miverina in-2 tanatin'ny herinandro", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+            items.forEach { (name, roles) ->
+                Spacer(Modifier.height(6.dp))
+                Text(name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+                roles.forEach { Text("• $it", fontSize = 14.sp, color = MaterialTheme.colorScheme.onErrorContainer) }
+            }
+        }
+    }
 }

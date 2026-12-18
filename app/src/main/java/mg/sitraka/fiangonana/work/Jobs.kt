@@ -72,7 +72,7 @@ class UrgentWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             }
             if (!prefs.adminModeNow()) {
                 items.filter { it.long("createdAt") > last }.forEach {
-                    Notifier.urgent(applicationContext, it.id, "Filazana maika", it.str("content"))
+                    Notifier.urgent(applicationContext, it.id, it.str("reason").ifBlank { "Filazana maika" }, it.str("content"))
                 }
             }
             if (newest > last) prefs.setLastUrgent(newest)
@@ -99,20 +99,34 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val prefs = Prefs(applicationContext)
         val name = prefs.userNameNow()
-        if (name.isBlank()) return Result.success()
+        val force = inputData.getBoolean("force", false)
+        if (name.isBlank()) {
+            if (force) Notifier.info(applicationContext, "Fanandramana fampahatsiahivana", "Soraty aloha ny anaranao ao amin'ny Kirakira.")
+            return Result.success()
+        }
         val now = LocalDateTime.now()
         val today = now.toLocalDate()
         val tomorrow = today.plusDays(1)
         val done = prefs.reminded()
-        val wantToday = now.hour >= 6 && Schedule.editable(today) && "today-$today" !in done
-        val wantTomorrow = now.hour >= 16 && Schedule.editable(tomorrow) && "tomorrow-$tomorrow" !in done
-        if (!wantToday && !wantTomorrow) return Result.success()
+        val wantToday = Schedule.editable(today) && (force || (now.hour >= 6 && "today-$today" !in done))
+        val wantTomorrow = Schedule.editable(tomorrow) && (force || (now.hour >= 16 && "tomorrow-$tomorrow" !in done))
+        if (!wantToday && !wantTomorrow) {
+            if (force) Notifier.info(applicationContext, "Fanandramana fampahatsiahivana", "Tsy misy fandaharana (Alarobia, Zoma, Sabata) anio na rahampitso.")
+            return Result.success()
+        }
         return try {
             ensureAuth()
             val db = FirebaseFirestore.getInstance()
             val rot = fetchDoc(db, "settings", "rotations")
-            if (wantToday) check(db, rot, name, today, "anio", "today-$today", true, prefs)
-            if (wantTomorrow) check(db, rot, name, tomorrow, "rahampitso", "tomorrow-$tomorrow", false, prefs)
+            var posted = false
+            if (wantToday) posted = check(db, rot, name, today, "anio", "today-$today", true, prefs) || posted
+            if (wantTomorrow) posted = check(db, rot, name, tomorrow, "rahampitso", "tomorrow-$tomorrow", false, prefs) || posted
+            if (force && !posted) {
+                Notifier.info(
+                    applicationContext, "Fanandramana fampahatsiahivana",
+                    "Tsy hita ao amin'ny fandaharana anio na rahampitso ny anarana \"$name\". Hamarino ny fanoratana azy."
+                )
+            }
             Result.success()
         } catch (e: Exception) {
             Result.retry()
@@ -122,13 +136,13 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
     private suspend fun check(
         db: FirebaseFirestore, rot: Doc?, name: String, date: LocalDate,
         whenWord: String, key: String, isToday: Boolean, prefs: Prefs
-    ) {
-        val doc = fetchDoc(db, "schedule", date.toString()) ?: return
+    ): Boolean {
+        val doc = fetchDoc(db, "schedule", date.toString()) ?: return false
         val lines = Schedule.reminders(doc, rot, name, date, whenWord)
-        if (lines.isNotEmpty()) {
-            Notifier.reminder(applicationContext, lines, isToday)
-            prefs.addReminded(key)
-        }
+        if (lines.isEmpty()) return false
+        Notifier.reminder(applicationContext, lines, isToday)
+        prefs.addReminded(key)
+        return true
     }
 }
 
@@ -160,8 +174,11 @@ object ReminderAlarms {
         return t.toInstant().toEpochMilli()
     }
 
-    fun runNow(ctx: Context) {
-        WorkManager.getInstance(ctx.applicationContext).enqueue(OneTimeWorkRequestBuilder<ReminderWorker>().build())
+    fun runNow(ctx: Context, force: Boolean = false) {
+        val req = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInputData(androidx.work.workDataOf("force" to force))
+            .build()
+        WorkManager.getInstance(ctx.applicationContext).enqueue(req)
     }
 }
 

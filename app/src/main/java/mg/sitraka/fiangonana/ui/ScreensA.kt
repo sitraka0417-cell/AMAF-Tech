@@ -90,6 +90,14 @@ fun HomeScreen(vm: AppViewModel, admin: Boolean, onOpen: (String) -> Unit) {
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text("AMAF Imamo Tech", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.LocationOn, null, tint = Pal.GoldLight, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                tick.loc.place ?: "%.2f, %.2f".format(tick.loc.lat, tick.loc.lng),
+                                color = Color(0xFFDCE7FF), fontSize = 13.sp, maxLines = 1
+                            )
+                        }
                         Text(MG.full(LocalDate.now()), color = Color(0xFFDCE7FF), fontSize = 15.sp, fontStyle = FontStyle.Italic)
                         Spacer(Modifier.height(8.dp))
                         Text(

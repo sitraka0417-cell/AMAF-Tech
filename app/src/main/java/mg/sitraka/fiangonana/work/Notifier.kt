@@ -19,7 +19,7 @@ import mg.sitraka.fiangonana.R
 import mg.sitraka.fiangonana.sabbath.AlarmActivity
 
 object Notifier {
-    const val CH_MAIKA = "maika"
+    const val CH_MAIKA = "maika2"
     const val CH_SABBATH = "sabbath"
     const val CH_ALARM = "sabbath_alarm"
     const val CH_REMINDER = "reminder"
@@ -34,6 +34,11 @@ object Notifier {
             NotificationChannel(CH_MAIKA, "Filazana maika", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Filazana maika avy amin'ny admin"
                 enableVibration(true)
+                vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 900)
+                enableLights(true)
+                lightColor = 0xFFFF2020.toInt()
+                setShowBadge(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
         )
         nm.createNotificationChannel(
@@ -82,17 +87,43 @@ object Notifier {
     }
 
     fun urgent(ctx: Context, key: String, title: String, body: String) {
+        val logo = try {
+            android.graphics.BitmapFactory.decodeResource(ctx.resources, R.drawable.app_logo)
+        } catch (e: Exception) {
+            null
+        }
+        val head = "\uD83D\uDEA8 " + title
         val n = NotificationCompat.Builder(ctx, CH_MAIKA)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(title)
+            .setColor(0xFFD82B1E.toInt())
+            .setLargeIcon(logo)
+            .setContentTitle(head)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setSubText("AMAF Imamo Tech · MAIKA")
+            .setTicker(head)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body).setBigContentTitle(head).setSummaryText("Filazana maika"))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_SOUND)
+            .setVibrate(longArrayOf(0, 500, 200, 500, 200, 900))
+            .setLights(0xFFFF2020.toInt(), 600, 400)
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx, "urgent", 11))
             .build()
         post(ctx, key.hashCode(), n)
+    }
+
+    fun info(ctx: Context, title: String, text: String) {
+        val n = NotificationCompat.Builder(ctx, CH_REMINDER)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(ctx, "settings", 15))
+            .build()
+        post(ctx, ID_REMINDER + 2, n)
     }
 
     fun reminder(ctx: Context, lines: List<String>, isToday: Boolean) {

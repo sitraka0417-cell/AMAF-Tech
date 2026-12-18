@@ -157,6 +157,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTheme(v: String) { viewModelScope.launch { prefs.setTheme(v) } }
     fun setTextScale(v: Float) { viewModelScope.launch { prefs.setTextScale(v) } }
+    fun testReminder() {
+        mg.sitraka.fiangonana.work.ReminderAlarms.runNow(getApplication<Application>(), true)
+    }
+
     fun setUserName(v: String) {
         viewModelScope.launch {
             prefs.setUserName(v)

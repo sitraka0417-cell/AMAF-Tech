@@ -40,10 +40,9 @@ fun PrayerScreen(vm: AppViewModel, admin: Boolean) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
             OutlinedButton(onClick = {
-                val pages = Exports.prayerPages(docs)
-                if (pages.isEmpty()) Exports.toast(ctx, "Tsy mbola misy lisitra vavaka.")
+                if (docs.isEmpty()) Exports.toast(ctx, "Tsy mbola misy lisitra vavaka.")
                 else scope.launch {
-                    try { Exports.exportAndShare(ctx, "Vavaka.pdf", pages) } catch (e: Exception) { Exports.toast(ctx, "Tsy vita ny PDF.") }
+                    try { Exports.exportPrayer(ctx, docs) } catch (e: Exception) { Exports.toast(ctx, "Tsy vita ny PDF.") }
                 }
             }) { Icon(Icons.Filled.PictureAsPdf, null); HSpace(6); Text("PDF Vavaka") }
         }
