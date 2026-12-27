@@ -37,7 +37,10 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) need += Manifest.permission.POST_NOTIFICATIONS
-            if (!Loc.hasPermission(this)) need += Manifest.permission.ACCESS_COARSE_LOCATION
+            if (!Loc.hasPermission(this)) {
+                need += Manifest.permission.ACCESS_COARSE_LOCATION
+                need += Manifest.permission.ACCESS_FINE_LOCATION
+            }
             if (need.isNotEmpty()) permLauncher.launch(need.toTypedArray())
         }
 

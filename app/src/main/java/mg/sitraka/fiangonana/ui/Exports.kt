@@ -165,7 +165,7 @@ object Exports {
         val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             PdfExport.writeGrid(
                 ctx, "Vavaka.pdf", "Tokantrano entina am-bavaka isan'andro",
-                "Lisitry ny vavaka · AMAF Imamo Tech", prayerRows(docs)
+                "Lisitry ny vavaka · " + ctx.getString(mg.sitraka.fiangonana.R.string.app_name), prayerRows(docs)
             )
         }
         PdfExport.share(ctx, f)

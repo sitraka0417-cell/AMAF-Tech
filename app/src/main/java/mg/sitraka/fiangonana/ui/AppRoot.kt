@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +63,7 @@ fun AppRoot(vm: AppViewModel, target: MutableState<String?>) {
                 Column(Modifier.fillMaxSize()) {
                     ProTopBar(
                         title = when (screen) {
-                            "home" -> "AMAF Imamo Tech"
+                            "home" -> stringResource(R.string.app_name)
                             "settings" -> "Kirakira"
                             else -> MENU.firstOrNull { it.key == screen }?.title ?: ""
                         },
@@ -152,7 +153,7 @@ private fun AppDrawer(vm: AppViewModel, showAdmin: Boolean, screen: String, onNa
                     Image(painterResource(R.drawable.app_logo), null, Modifier.size(64.dp))
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("AMAF Imamo Tech", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.app_name), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(if (showAdmin) "Mode Admin" else "Mode mpampiasa", color = Pal.GoldLight, fontSize = 14.sp)
                     }
                 }

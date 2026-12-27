@@ -1,4 +1,4 @@
-name: Build AMAF Imamo Tech
+name: Build AMAF (Imamo + Andranofeno)
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
       - name: Build APK (release signé) avec nouvelles tentatives
         run: |
           for i in 1 2 3; do
-            gradle :app:assembleRelease --stacktrace && exit 0
+            gradle :app:assembleImamoRelease :app:assembleAndranofenoRelease --stacktrace && exit 0
             echo "Tentative $i échouée, nouvelle tentative dans 45 s..."
             sleep 45
           done
@@ -37,20 +37,22 @@ jobs:
       - name: Build AAB (Play Store) avec nouvelles tentatives
         run: |
           for i in 1 2 3; do
-            gradle :app:bundleRelease --stacktrace && exit 0
+            gradle :app:bundleImamoRelease :app:bundleAndranofenoRelease --stacktrace && exit 0
             echo "Tentative $i échouée, nouvelle tentative dans 45 s..."
             sleep 45
           done
           exit 1
 
-      - name: Renommer l'APK
+      - name: Renommer les fichiers
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk dist/AMAF-Imamo-Tech.apk
-          cp app/build/outputs/bundle/release/*.aab dist/AMAF-Imamo-Tech.aab
+          cp app/build/outputs/apk/imamo/release/*.apk dist/AMAF-Imamo-Tech.apk
+          cp app/build/outputs/apk/andranofeno/release/*.apk dist/AMAF-Andranofeno-Tech.apk
+          cp app/build/outputs/bundle/imamoRelease/*.aab dist/AMAF-Imamo-Tech.aab
+          cp app/build/outputs/bundle/andranofenoRelease/*.aab dist/AMAF-Andranofeno-Tech.aab
 
       - name: Publier les fichiers
         uses: actions/upload-artifact@v4
         with:
-          name: AMAF-Imamo-Tech
+          name: AMAF-apps
           path: dist/*

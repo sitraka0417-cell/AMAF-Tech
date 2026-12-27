@@ -99,7 +99,7 @@ object Notifier {
             .setLargeIcon(logo)
             .setContentTitle(head)
             .setContentText(body)
-            .setSubText("AMAF Imamo Tech · MAIKA")
+            .setSubText(ctx.getString(R.string.app_name) + " · MAIKA")
             .setTicker(head)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body).setBigContentTitle(head).setSummaryText("Filazana maika"))
             .setPriority(NotificationCompat.PRIORITY_MAX)

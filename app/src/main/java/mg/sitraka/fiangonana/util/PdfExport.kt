@@ -64,7 +64,7 @@ object PdfExport {
         return out
     }
 
-    private class Ctx(val doc: PdfDocument, val logo: Bitmap?) {
+    private class Ctx(val doc: PdfDocument, val logo: Bitmap?, val name: String) {
         var page: PdfDocument.Page? = null
         var canvas: Canvas? = null
         var no = 0
@@ -105,7 +105,7 @@ object PdfExport {
         cv.drawText(fit(title, tp, W - tx - M), tx, if (compact) 50f else 66f, tp)
         val sp = paint(goldLight, 13f)
         cv.drawText(fit(subtitle, sp, W - tx - M), tx, if (compact) 72f else 90f, sp)
-        if (!compact) cv.drawText("AMAF Imamo Tech", tx, 110f, paint(0xFFDCE7FF.toInt(), 11f, italic = true))
+        if (!compact) cv.drawText(c.name, tx, 110f, paint(0xFFDCE7FF.toInt(), 11f, italic = true))
         c.y = hh + 10f
     }
 
@@ -121,7 +121,7 @@ object PdfExport {
         val fp = paint(0xFF6B7690.toInt(), 10f)
         val gp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold; strokeWidth = 1.5f }
         cv.drawLine(M, H - FOOTER + 8f, W - M, H - FOOTER + 8f, gp)
-        cv.drawText("AMAF Imamo Tech", M, H - 18f, fp)
+        cv.drawText(c.name, M, H - 18f, fp)
         val d = LocalDate.now()
         val right = "${MG.full(d)} · pejy ${c.no}"
         cv.drawText(right, W - M - fp.measureText(right), H - 18f, fp)
@@ -300,7 +300,7 @@ object PdfExport {
         } catch (e: Exception) {
             null
         }
-        return Ctx(PdfDocument(), logo)
+        return Ctx(PdfDocument(), logo, ctx.getString(R.string.app_name))
     }
 
     private fun saveDoc(ctx: Context, c: Ctx, fileName: String): File {
@@ -399,7 +399,7 @@ object PdfExport {
         } catch (e: Exception) {
             null
         }
-        val c = Ctx(doc, logo)
+        val c = Ctx(doc, logo, ctx.getString(R.string.app_name))
         for (spec in pages) {
             startPage(c, spec.title, spec.subtitle)
             for (s in spec.sections) drawSection(c, s, spec.title, spec.subtitle)

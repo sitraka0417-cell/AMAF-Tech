@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "139328446362",
+    "project_id": "amaf-andranofeno",
+    "storage_bucket": "amaf-andranofeno.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:139328446362:android:0bd60dc620218a10a7e423",
+        "android_client_info": {
+          "package_name": "mg.sitraka.andranofeno"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD46zhVOvyOoimO8UnN8Y8_1tmiQZMH2UE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

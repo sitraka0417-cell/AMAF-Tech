@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,11 +63,12 @@ fun SettingsScreen(
     }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifGranted = it }
     var locGranted by remember { mutableStateOf(Loc.hasPermission(ctx)) }
-    val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        locGranted = it
-        if (it) Loc.requestUpdate(ctx)
+    val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        locGranted = res.values.any { it }
+        if (locGranted) Loc.refreshNow(ctx)
     }
-    val place = remember(locGranted) { Loc.get(ctx) }
+    val locVer by Loc.updates.collectAsState()
+    val place = remember(locGranted, locVer) { Loc.get(ctx) }
     val version = remember {
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
     }
@@ -156,7 +158,8 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(6.dp))
             Button(onClick = {
-                if (locGranted) Loc.requestUpdate(ctx) else locLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (locGranted) Loc.refreshNow(ctx)
+                else locLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
             }) { Text(if (locGranted) "Havaozina ny toerana" else "Ampiasao ny toerako") }
         }
 
@@ -195,7 +198,7 @@ fun SettingsScreen(
         // --- Momba ny app
         ItemCard {
             CardTitle(Icons.Filled.Info, "Momba ny app", Color(0xFF3F4FB8))
-            Text("AMAF Imamo Tech" + if (version.isNotBlank()) " · v$version" else "", fontWeight = FontWeight.Bold)
+            Text(stringResource(mg.sitraka.fiangonana.R.string.app_name) + if (version.isNotBlank()) " · v$version" else "", fontWeight = FontWeight.Bold)
             Text("Nataon'i Sitraka Nambinintsoa", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

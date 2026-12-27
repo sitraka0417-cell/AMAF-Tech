@@ -51,7 +51,9 @@ fun rememberSabbathTick(): SabbathTick {
             delay(1000)
         }
     }
-    val loc = remember(now / 300_000) { Loc.get(ctx) }
+    val ver by Loc.updates.collectAsState()
+    LaunchedEffect(Unit) { Loc.refreshIfStale(ctx) }
+    val loc = remember(now / 300_000, ver) { Loc.get(ctx) }
     val st = Sabbath.compute(now, loc.lat, loc.lng, ZoneId.systemDefault())
     return SabbathTick(now, st, loc)
 }
@@ -146,11 +148,8 @@ fun SabbathScreen() {
     var notifOn by remember { mutableStateOf(Flags.sabbathNotif(ctx)) }
     var alarmOn by remember { mutableStateOf(Flags.sabbathAlarm(ctx)) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifGranted = it }
-    val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) {
-            Loc.requestUpdate(ctx)
-            SabbathAlarms.scheduleAll(ctx)
-        }
+    val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res.values.any { it }) Loc.refreshNow(ctx)
     }
     val remaining = (st.target - tick.now).coerceAtLeast(0) / 1000
     val days = remaining / 86400
@@ -250,10 +249,11 @@ fun SabbathScreen() {
             if (!Loc.hasPermission(ctx) || tick.loc.isDefault) {
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = {
-                    if (Loc.hasPermission(ctx)) Loc.requestUpdate(ctx) else locLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    if (Loc.hasPermission(ctx)) Loc.refreshNow(ctx)
+                    else locLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
                 }) { Text("Ampiasao ny toerako") }
             } else {
-                TextButton(onClick = { Loc.requestUpdate(ctx) }) { Text("Havaozina ny toerana") }
+                TextButton(onClick = { Loc.refreshNow(ctx) }) { Text("Havaozina ny toerana") }
             }
         }
     }

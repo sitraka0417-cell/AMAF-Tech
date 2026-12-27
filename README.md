@@ -2,6 +2,11 @@
 
 Package : `mg.sitraka.fiangonana` · Projet Firebase : `fiangonana-mivantana`
 
+## App roa avy amin'ny code iray (flavors)
+- `imamo` → **AMAF Imamo Tech** (`mg.sitraka.fiangonana`, Firebase `fiangonana-mivantana`) — JSON: `app/src/imamo/google-services.json`
+- `andranofeno` → **AMAF Andranofeno Tech** (`mg.sitraka.andranofeno`, Firebase `amaf-andranofeno`) — JSON: `app/src/andranofeno/google-services.json`
+- Ny anarana dia ao amin'ny `app/src/<flavor>/res/values/strings.xml`. Ny workflow dia manao APK + AAB ho an'ny roa.
+
 ## Vaovao (version 1.1)
 - Design vaovao 3D (bandeau manga + onja volamena, cartes mamirapiratra), icône vaovao, minSdk 21 (Android 5.0+).
 - Anarana maromaro isaky ny andraikitra (diakona miasa, sampana, loholona...) + fisafidianana avy amin'ny lisitry ny admin na soratana tanana.

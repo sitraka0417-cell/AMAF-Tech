@@ -106,18 +106,24 @@ object Flags {
     fun setSabbathAlarm(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("sabbath_alarm", v).apply()
 }
 
-/** Toerana (coarse) : ampiasaina ho an'ny filentehan'ny masoandro ihany. Default: Antananarivo */
+/** Toerana: ampiasaina ho an'ny filentehan'ny masoandro ihany. Default: Antananarivo */
 object Loc {
     data class P(val lat: Double, val lng: Double, val isDefault: Boolean, val place: String?)
 
     private const val DEF_LAT = -18.8792
     private const val DEF_LNG = 47.5079
 
+    /** Miova isaky ny voatahiry toerana vaovao (na anarana) mba hanavaozana ny UI */
+    val updates = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private fun bump() { updates.value = updates.value + 1 }
+
     private fun sp(ctx: Context) = ctx.getSharedPreferences("amaf_loc", Context.MODE_PRIVATE)
 
+    private fun granted(ctx: Context, perm: String) =
+        androidx.core.content.ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED
+
     fun hasPermission(ctx: Context) =
-        androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
+        granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
 
     fun get(ctx: Context): P {
         fromSystem(ctx)
@@ -130,11 +136,20 @@ object Loc {
 
     private fun save(ctx: Context, l: Location) {
         val s = sp(ctx)
+        val stored = s.getLong("time", 0L)
+        // tsy soloina toerana taloha kokoa ny toerana voatahiry
+        if (l.time in 1 until stored) return
         val oldLat = s.getString("lat", null)?.toDoubleOrNull()
         val oldLng = s.getString("lng", null)?.toDoubleOrNull()
         val moved = oldLat == null || oldLng == null ||
             Math.abs(oldLat - l.latitude) > 0.05 || Math.abs(oldLng - l.longitude) > 0.05
-        s.edit().putString("lat", l.latitude.toString()).putString("lng", l.longitude.toString()).apply()
+        s.edit()
+            .putString("lat", l.latitude.toString())
+            .putString("lng", l.longitude.toString())
+            .putLong("time", if (l.time > 0) l.time else System.currentTimeMillis())
+            .apply { if (moved) remove("place") }
+            .apply()
+        bump()
         if (moved || s.getString("place", null) == null) resolvePlace(ctx.applicationContext, l.latitude, l.longitude)
     }
 
@@ -148,7 +163,10 @@ object Loc {
                 val a = list?.firstOrNull() ?: return@Thread
                 val name = listOfNotNull(a.locality ?: a.subAdminArea ?: a.adminArea, a.countryName)
                     .distinct().joinToString(", ")
-                if (name.isNotBlank()) sp(app).edit().putString("place", name).apply()
+                if (name.isNotBlank()) {
+                    sp(app).edit().putString("place", name).apply()
+                    bump()
+                }
             } catch (_: Exception) {
             }
         }.start()
@@ -161,7 +179,7 @@ object Loc {
             val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
             var best: Location? = null
             for (p in lm.getProviders(true)) {
-                val l = lm.getLastKnownLocation(p) ?: continue
+                val l = try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } ?: continue
                 if (best == null || l.time > best.time) best = l
             }
             best?.let { save(ctx, it) }
@@ -169,29 +187,66 @@ object Loc {
         }
     }
 
+    /** Mangataka toerana vaovao amin'ny provider rehetra azo (GPS / réseau). [onDone] = true raha voaray */
     @SuppressLint("MissingPermission")
-    fun requestUpdate(ctx: Context) {
-        if (!hasPermission(ctx)) return
-        try {
-            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val provider = when {
-                lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-                lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-                else -> return
-            }
-            val app = ctx.applicationContext
-            lm.requestSingleUpdate(provider, object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    save(app, location)
-                    SabbathAlarms.scheduleAll(app)
-                }
+    fun requestUpdate(ctx: Context, onDone: ((Boolean) -> Unit)? = null) {
+        if (!hasPermission(ctx)) {
+            onDone?.invoke(false)
+            return
+        }
+        val app = ctx.applicationContext
+        val lm = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val listeners = mutableListOf<LocationListener>()
+        var finished = false
+        fun finish(ok: Boolean) {
+            if (finished) return
+            finished = true
+            listeners.forEach { try { lm.removeUpdates(it) } catch (_: Exception) {} }
+            if (ok) SabbathAlarms.scheduleAll(app)
+            onDone?.invoke(ok)
+        }
+        for (provider in listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)) {
+            try {
+                if (!lm.isProviderEnabled(provider)) continue
+                val l = object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        save(app, location)
+                        finish(true)
+                    }
 
-                @Deprecated("Deprecated in Java")
-                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-                override fun onProviderEnabled(provider: String) {}
-                override fun onProviderDisabled(provider: String) {}
-            }, Looper.getMainLooper())
-        } catch (_: Exception) {
+                    @Deprecated("Deprecated in Java")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                }
+                lm.requestLocationUpdates(provider, 0L, 0f, l, Looper.getMainLooper())
+                listeners += l
+            } catch (_: Exception) {
+            }
+        }
+        if (listeners.isEmpty()) {
+            onDone?.invoke(false)
+            return
+        }
+        android.os.Handler(Looper.getMainLooper()).postDelayed({ finish(false) }, 35_000)
+    }
+
+    /** Mangataka toerana vaovao raha efa lany andro (> 15 min) */
+    fun refreshIfStale(ctx: Context, maxAgeMs: Long = 15 * 60_000L) {
+        if (!hasPermission(ctx)) return
+        if (System.currentTimeMillis() - sp(ctx).getLong("time", 0L) > maxAgeMs) requestUpdate(ctx)
+    }
+
+    /** Ho an'ny bokotra "Havaozina": misy toast fanazavana */
+    fun refreshNow(ctx: Context) {
+        val app = ctx.applicationContext
+        android.widget.Toast.makeText(app, "Mitady ny toerana...", android.widget.Toast.LENGTH_SHORT).show()
+        requestUpdate(ctx) { ok ->
+            android.widget.Toast.makeText(
+                app,
+                if (ok) "Voaray ny toerana vaovao." else "Tsy azo ny toerana. Alefaso ny localisation (GPS) ao amin'ny finday dia avereno.",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
         }
     }
 }

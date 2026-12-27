@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -89,7 +90,7 @@ fun HomeScreen(vm: AppViewModel, admin: Boolean, onOpen: (String) -> Unit) {
                     LogoMark(76)
                     Spacer(Modifier.width(14.dp))
                     Column {
-                        Text("AMAF Imamo Tech", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(mg.sitraka.fiangonana.R.string.app_name), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.LocationOn, null, tint = Pal.GoldLight, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))

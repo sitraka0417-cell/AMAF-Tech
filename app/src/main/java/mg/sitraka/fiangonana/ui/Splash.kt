@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,7 +98,7 @@ fun AnimatedSplash(onDone: () -> Unit) {
             )
             Spacer(Modifier.height(20.dp))
             Text(
-                "AMAF Imamo Tech", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold,
+                stringResource(R.string.app_name), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.graphicsLayer {
                     alpha = textA.value
                     translationY = (1f - textA.value) * 40f
