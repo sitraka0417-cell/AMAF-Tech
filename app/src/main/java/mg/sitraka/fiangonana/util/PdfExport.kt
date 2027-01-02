@@ -18,10 +18,10 @@ import java.io.File
 import java.time.LocalDate
 
 data class PdfLine(val label: String, val value: String, val sub: Boolean = false, val wide: Boolean = false)
-data class PdfSection(val heading: String, val lines: List<PdfLine>)
+data class PdfSection(val heading: String, val lines: List<PdfLine>, val color: Int = 0)
 
 /** Pejy PDF iray (na maromaro raha tsy ampy toerana) */
-data class PdfPageSpec(val title: String, val subtitle: String, val sections: List<PdfSection>)
+data class PdfPageSpec(val title: String, val subtitle: String, val sections: List<PdfSection>, val extra: String? = null)
 
 /** PDF modern (A4): bandeau manga + onja volamena, cartes mazava, pejy iray isaky ny lohateny */
 object PdfExport {
@@ -69,9 +69,26 @@ object PdfExport {
         var canvas: Canvas? = null
         var no = 0
         var y = 0f
+        var top = 0f
+        var extra: String? = null
     }
 
-    private fun startPage(c: Ctx, title: String, subtitle: String, hh: Float = HEADER) {
+    private fun startPage(c: Ctx, title: String, subtitle: String, hh0: Float = HEADER, extra0: String? = null) {
+        val extra = extra0 ?: c.extra
+        val compact = hh0 < 130f
+        val tx = if (c.logo != null) M + 74f else M
+        val maxW = W - tx - M
+        var size = if (compact) 22f else 26f
+        var tl = wrap(title, paint(0xFFFFFFFF.toInt(), size, true), maxW)
+        if (tl.size > 1 && !compact) {
+            size = 17f
+            tl = wrap(title, paint(0xFFFFFFFF.toInt(), size, true), maxW).take(3)
+        } else if (tl.size > 1) {
+            tl = listOf(fit(title, paint(0xFFFFFFFF.toInt(), size, true), maxW))
+        }
+        val multi = tl.size > 1 && !compact
+        val hh = if (multi) 176f else hh0
+
         c.no += 1
         val page = c.doc.startPage(PdfDocument.PageInfo.Builder(W, H, c.no).create())
         c.page = page
@@ -98,15 +115,21 @@ object PdfExport {
             shader = LinearGradient(0f, 0f, W.toFloat(), 0f, intArrayOf(gold, goldLight, gold), null, Shader.TileMode.CLAMP)
         }
         cv.drawPath(goldLine, gp)
-        val compact = hh < 130f
         c.logo?.let { cv.drawBitmap(it, M, if (compact) 20f else 34f, null) }
-        val tx = if (c.logo != null) M + 74f else M
-        val tp = paint(0xFFFFFFFF.toInt(), if (compact) 22f else 26f, true)
-        cv.drawText(fit(title, tp, W - tx - M), tx, if (compact) 50f else 66f, tp)
-        val sp = paint(goldLight, 13f)
-        cv.drawText(fit(subtitle, sp, W - tx - M), tx, if (compact) 72f else 90f, sp)
-        if (!compact) cv.drawText(c.name, tx, 110f, paint(0xFFDCE7FF.toInt(), 11f, italic = true))
+        val tp = paint(0xFFFFFFFF.toInt(), size, true)
+        val gap = size + 4f
+        val base = if (compact) 50f else if (multi) 42f else 66f
+        tl.forEachIndexed { i, t -> cv.drawText(t, tx, base + i * gap, tp) }
+        var yy = base + (tl.size - 1) * gap + (if (compact) 22f else 24f)
+        val sp = paint(goldLight, if (multi) 14f else 13f, multi)
+        cv.drawText(fit(subtitle, sp, maxW), tx, yy, sp)
+        if (!compact) {
+            yy += 20f
+            val ep = paint(0xFFFFFFFF.toInt(), if (extra != null) 14f else 11f, extra != null, extra == null)
+            cv.drawText(fit(extra ?: c.name, ep, maxW), tx, yy, ep)
+        }
         c.y = hh + 10f
+        c.top = c.y
     }
 
     private fun fit(text: String, p: Paint, maxW: Float): String {
@@ -158,9 +181,14 @@ object PdfExport {
                 used += lineHeight(s.lines[j], cardW); j++
             }
             if (j == i && s.lines.isNotEmpty()) {
-                // tsy mahazo na dia iray aza: pejy vaovao
-                endPage(c); startPage(c, title, subtitle)
-                continue
+                if (c.y <= c.top + 1f) {
+                    // tsy mahazo na dia amin'ny pejy vaovao aza: alefa foana mba tsy hiverimberina
+                    used += lineHeight(s.lines[j], cardW)
+                    j += 1
+                } else {
+                    endPage(c); startPage(c, title, subtitle)
+                    continue
+                }
             }
             val cv = c.canvas!!
             val rect = RectF(M, c.y, M + cardW, c.y + used)
@@ -169,11 +197,13 @@ object PdfExport {
             val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = 0xFFC9D8F5.toInt() }
             cv.drawRoundRect(rect, 16f, 16f, border)
             val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, rect.top, 0f, rect.bottom, intArrayOf(goldLight, gold, goldLight), null, Shader.TileMode.CLAMP)
+                if (s.color != 0) color = s.color
+                else shader = LinearGradient(0f, rect.top, 0f, rect.bottom, intArrayOf(goldLight, gold, goldLight), null, Shader.TileMode.CLAMP)
             }
             cv.drawRoundRect(RectF(M + 1f, c.y + 12f, M + 6f, c.y + used - 12f), 3f, 3f, bar)
             val heading = if (first) s.heading else s.heading + " (tohiny)"
-            cv.drawText(fit(heading, headP, cardW - 40f), M + 20f, c.y + 25f, headP)
+            val hpaint = if (s.color != 0) paint(s.color, 15f, true) else headP
+            cv.drawText(fit(heading, hpaint, cardW - 40f), M + 20f, c.y + 25f, hpaint)
             var yy = c.y + head
             for (k in i until j) {
                 val l = s.lines[k]
@@ -401,7 +431,8 @@ object PdfExport {
         }
         val c = Ctx(doc, logo, ctx.getString(R.string.app_name))
         for (spec in pages) {
-            startPage(c, spec.title, spec.subtitle)
+            c.extra = spec.extra
+            startPage(c, spec.title, spec.subtitle, HEADER)
             for (s in spec.sections) drawSection(c, s, spec.title, spec.subtitle)
             endPage(c)
         }

@@ -2,6 +2,10 @@
 
 Package : `mg.sitraka.fiangonana` · Projet Firebase : `fiangonana-mivantana`
 
+## Menu admin ihany (v2.1)
+- **Registre en ligne** (WebView acmsnet.org, pejy novangiana voatahiry offline), **Naoty** (sous-titre loko + votoatiny, PDF), **Komity** (CO/CE + laharana, mpitarika, tonga, fotoam-bavaka, laha-dinika, tatitra ara-bola, fivoriana, PDF).
+- Soloy ny Firestore rules amin'ny `firestore.rules` (ao amin'ny Firebase roa) mba ho admin ihany no mahita ny `notes` sy `committees`.
+
 ## App roa avy amin'ny code iray (flavors)
 - `imamo` → **AMAF Imamo Tech** (`mg.sitraka.fiangonana`, Firebase `fiangonana-mivantana`) — JSON: `app/src/imamo/google-services.json`
 - `andranofeno` → **AMAF Andranofeno Tech** (`mg.sitraka.andranofeno`, Firebase `amaf-andranofeno`) — JSON: `app/src/andranofeno/google-services.json`

@@ -26,10 +26,18 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // Naoty sy Komity : admin ihany
+    match /notes/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /committees/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // Tout le reste : lecture pour tous les utilisateurs connectés, écriture pour les admins
     match /{col}/{id} {
-      allow read: if signedIn() && col != 'messages' && col != 'admins';
-      allow write: if isAdmin() && col != 'messages' && col != 'admins';
+      allow read: if signedIn() && !(col in ['messages', 'admins', 'notes', 'committees']);
+      allow write: if isAdmin() && !(col in ['messages', 'admins', 'notes', 'committees']);
     }
   }
 }

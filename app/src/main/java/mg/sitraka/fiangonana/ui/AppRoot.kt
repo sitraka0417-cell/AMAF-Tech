@@ -46,6 +46,9 @@ fun AppRoot(vm: AppViewModel, target: MutableState<String?>) {
         target.value?.let { screen = it; target.value = null }
     }
     LaunchedEffect(Unit) { vm.events.collect { snack.showSnackbar(it) } }
+    LaunchedEffect(showAdmin, screen) {
+        if (!showAdmin && (screen == "registre" || screen == "notes" || screen == "committee")) screen = "home"
+    }
     BackHandler(drawerState.isOpen) { scope.launch { drawerState.close() } }
     BackHandler(!drawerState.isOpen && screen != "home") { screen = "home" }
 
@@ -106,6 +109,9 @@ fun AppRoot(vm: AppViewModel, target: MutableState<String?>) {
                             "elders" -> EldersScreen(vm, showAdmin)
                             "contacts" -> ContactsScreen(vm, showAdmin)
                             "msg" -> MessagesScreen(vm, showAdmin)
+                            "registre" -> RegistreScreen()
+                            "notes" -> NotesScreen(vm)
+                            "committee" -> CommitteeScreen(vm)
                             "settings" -> SettingsScreen(
                                 vm, showAdmin, isAdminAccount, userName,
                                 onEditName = { showName = true }, onLogin = { showLogin = true },
@@ -163,7 +169,7 @@ private fun AppDrawer(vm: AppViewModel, showAdmin: Boolean, screen: String, onNa
                 label = { Text("Fandraisana", fontWeight = FontWeight.SemiBold) }, icon = { Icon(Icons.Filled.Home, null) },
                 selected = screen == "home", onClick = { onNavigate("home") }, modifier = itemMod, colors = itemColors
             )
-            MENU.forEach { m ->
+            MENU.filter { !it.adminOnly || showAdmin }.forEach { m ->
                 NavigationDrawerItem(
                     label = { Text(m.title, fontWeight = FontWeight.SemiBold) }, icon = { Icon(m.icon, null) },
                     selected = screen == m.key, onClick = { onNavigate(m.key) },

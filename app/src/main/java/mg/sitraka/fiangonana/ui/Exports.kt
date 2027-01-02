@@ -4,6 +4,7 @@ import android.content.Context
 import android.widget.Toast
 import mg.sitraka.fiangonana.data.Doc
 import mg.sitraka.fiangonana.data.Schedule
+import mg.sitraka.fiangonana.data.blocks
 import mg.sitraka.fiangonana.data.others
 import mg.sitraka.fiangonana.util.MG
 import mg.sitraka.fiangonana.util.PdfExport
@@ -169,6 +170,73 @@ object Exports {
             )
         }
         PdfExport.share(ctx, f)
+    }
+
+    private fun para(text: String): List<PdfLine> =
+        text.split("\n").map { it.trim() }.filter { it.isNotEmpty() }.map { PdfLine(it, "", wide = true) }
+            .ifEmpty { listOf(PdfLine("—", "", wide = true)) }
+
+    private fun fmtAmt(s: String): String {
+        val n = s.filter { it.isDigit() || it == '-' }.toLongOrNull() ?: return s
+        return "%,d".format(java.util.Locale.US, n).replace(',', ' ') + " Ar"
+    }
+
+    fun committeeRef(type: String, date: String, number: Long): String =
+        (if (type == "tsy-ara-potoana") "CE" else "CO") + "/" + date.replace('-', '_') + "/" + number.coerceAtLeast(1).toString().padStart(3, '0')
+
+    fun notePages(doc: Doc): List<PdfPageSpec> {
+        val d = MG.parse(doc.str("date"))
+        val secs = mutableListOf<PdfSection>()
+        val att = doc.list("attendees")
+        if (att.isNotEmpty()) secs += PdfSection("Mpanatrika", att.map { PdfLine("•  $it", "", wide = true) }, 0xFF1546C8.toInt())
+        doc.blocks("blocks").forEach { b ->
+            secs += PdfSection(b.sub.ifBlank { "Votoaty" }, para(b.text), noteColorInt(b.color))
+        }
+        return listOf(PdfPageSpec(doc.str("title").ifBlank { "Naoty" }, d?.let { MG.full(it) } ?: doc.str("date"), secs))
+    }
+
+    /** Entête fiangonana + laharana CO/CE + mpitarika + tonga + fotoam-bavaka + laha-dinika + tatitra ara-bola + fivoriana */
+    fun committeePages(ctx: Context, doc: Doc): List<PdfPageSpec> {
+        val date = doc.str("date")
+        val d = MG.parse(date)
+        val type = doc.str("type")
+        val informal = type == "tsy-ara-potoana"
+        val ref = committeeRef(type, date, doc.long("number"))
+        val royal = 0xFF1546C8.toInt()
+        val secs = mutableListOf<PdfSection>()
+
+        if (doc.str("chair").isNotBlank()) secs += PdfSection("Mpitarika ny fivoriana", listOf(PdfLine(doc.str("chair"), "", wide = true)), royal)
+        val present = doc.list("present")
+        secs += PdfSection(
+            "Ny tonga nivory (${present.size})",
+            if (present.isEmpty()) listOf(PdfLine("—", "", wide = true)) else present.map { PdfLine("•  $it", "", wide = true) },
+            0xFF1E9A52.toInt()
+        )
+        if (doc.str("prayer").isNotBlank()) {
+            secs += PdfSection("Nitarika ny fotoam-bavaka", listOf(PdfLine(doc.str("prayer"), "", wide = true)), 0xFF6B3FD0.toInt())
+        }
+        val agenda = doc.list("agenda")
+        if (agenda.isNotEmpty()) {
+            secs += PdfSection("Laha-dinika", agenda.mapIndexed { i, a -> PdfLine("${i + 1}.  $a", "", wide = true) }, 0xFFD9770F.toInt())
+        }
+        if (doc.bool("fin")) {
+            val lines = listOf(
+                "Vola ambiny" to doc.str("finOpen"), "Vola niditra" to doc.str("finIn"),
+                "Vola nivoala" to doc.str("finOut"), "Sisa an-tanana" to doc.str("finCash")
+            ).filter { it.second.isNotBlank() }.map { PdfLine(it.first, fmtAmt(it.second)) }
+            if (lines.isNotEmpty()) secs += PdfSection("Tatitra ara-bola", lines, 0xFF0E9F94.toInt())
+        }
+        doc.blocks("blocks").forEach { b ->
+            secs += PdfSection(b.sub.ifBlank { "Fivoriana" }, para(b.text), noteColorInt(b.color))
+        }
+        return listOf(
+            PdfPageSpec(
+                ctx.getString(mg.sitraka.fiangonana.R.string.church_name),
+                "Daty: " + (d?.let { MG.full(it) } ?: date),
+                secs,
+                extra = (if (informal) "Komity tsy ara-potoana (CE)" else "Komity ara-potoana (CO)") + " · " + ref
+            )
+        )
     }
 
     fun toast(ctx: Context, text: String) = Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show()

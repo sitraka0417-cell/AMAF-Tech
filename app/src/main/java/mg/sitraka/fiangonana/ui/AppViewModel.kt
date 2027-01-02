@@ -106,6 +106,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         .map { l -> l.map { it.toMessage() }.sortedByDescending { it.createdAt } }
         .eager(emptyList())
 
+    // Naoty sy Komity: admin ihany
+    private val adminGate: Flow<Boolean> = combine(uid, showAdmin) { u, a -> u != null && a }.distinctUntilChanged()
+    val notes: StateFlow<List<Doc>> = adminGate
+        .flatMapLatest { if (it) repo.listen("notes") else flowOf(emptyList<Doc>()) }
+        .map { l -> l.sortedWith(compareByDescending<Doc> { it.str("date") }.thenByDescending { it.long("createdAt") }) }
+        .eager(emptyList())
+    private val committeesAll: StateFlow<List<Doc>> = adminGate
+        .flatMapLatest { if (it) repo.listen("committees") else flowOf(emptyList<Doc>()) }
+        .eager(emptyList())
+    val committees: StateFlow<List<Doc>> = committeesAll
+        .map { l -> l.filter { it.id != "members_list" }.sortedWith(compareByDescending<Doc> { it.str("date") }.thenByDescending { it.long("number") }) }
+        .eager(emptyList())
+    val committeeMembers: StateFlow<List<String>> = committeesAll
+        .map { l -> l.firstOrNull { it.id == "members_list" }?.list("names") ?: emptyList() }
+        .eager(emptyList())
+
     val rotations: StateFlow<Doc?> = uid
         .flatMapLatest { if (it == null) flowOf<Doc?>(null) else repo.listenDoc("settings", "rotations") }.eager(null)
     val members: StateFlow<List<String>> = uid

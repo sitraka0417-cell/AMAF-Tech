@@ -31,7 +31,7 @@ import mg.sitraka.fiangonana.data.Urgent
 import mg.sitraka.fiangonana.util.MG
 import java.time.LocalDate
 
-data class MenuItem(val key: String, val title: String, val icon: ImageVector, val colors: List<Color>)
+data class MenuItem(val key: String, val title: String, val icon: ImageVector, val colors: List<Color>, val adminOnly: Boolean = false)
 
 val MENU = listOf(
     MenuItem("ann", "Filazan-draharaha", Icons.Filled.Campaign, listOf(Color(0xFF2F6BFF), Color(0xFF0B2A9C))),
@@ -42,7 +42,10 @@ val MENU = listOf(
     MenuItem("prayer", "Vavaka", Icons.Filled.VolunteerActivism, listOf(Color(0xFFF0509A), Color(0xFF9A1F63))),
     MenuItem("elders", "Loholona", Icons.Filled.SupervisorAccount, listOf(Color(0xFF4CCB6F), Color(0xFF16733C))),
     MenuItem("contacts", "Fifandraisana", Icons.Filled.Contacts, listOf(Color(0xFF39B8F5), Color(0xFF0F5BA8))),
-    MenuItem("msg", "Hafatra", Icons.Filled.Forum, listOf(Color(0xFF7A86E0), Color(0xFF2B3792)))
+    MenuItem("msg", "Hafatra", Icons.Filled.Forum, listOf(Color(0xFF7A86E0), Color(0xFF2B3792))),
+    MenuItem("registre", "Registre en ligne", Icons.Filled.Language, listOf(Color(0xFF2F8CFF), Color(0xFF0A4DA2)), true),
+    MenuItem("notes", "Naoty", Icons.Filled.Description, listOf(Color(0xFF8E7CF0), Color(0xFF4B34B0)), true),
+    MenuItem("committee", "Komity", Icons.Filled.Gavel, listOf(Color(0xFF26B38A), Color(0xFF0B6B52)), true)
 )
 
 @Composable
@@ -121,7 +124,7 @@ fun HomeScreen(vm: AppViewModel, admin: Boolean, onOpen: (String) -> Unit) {
                 }
             }
         }
-        items(MENU) { m ->
+        items(MENU.filter { !it.adminOnly || admin }) { m ->
             MenuCard(m.title, m.icon, m.colors, badges[m.key] ?: 0, Modifier.fillMaxWidth().height(112.dp)) { onOpen(m.key) }
         }
     }
